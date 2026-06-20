@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f1a;
+      font-family: sans-serif;
+    }
+
+    .calc {
+      background: #1e1e2e;
+      border-radius: 20px;
+      padding: 1.5rem;
+      width: 280px;
+    }
+
+    .display {
+      background: #13131f;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+      text-align: right;
+    }
+
+    .display .expr {
+      font-size: 13px;
+      color: #6e6e9a;
+      min-height: 18px;
+      font-family: monospace;
+    }
+
+    .display .result {
+      font-size: 32px;
+      font-weight: 500;
+      color: #e8e8f0;
+      font-family: monospace;
+      word-break: break-all;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 16px 0;
+      font-size: 16px;
+      font-weight: 500;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.08s, filter 0.1s;
+      font-family: sans-serif;
+    }
+
+    .btn:active {
+      transform: scale(0.93);
+      filter: brightness(0.85);
+    }
+
+    .btn.num   { background: #2e2e45; color: #e8e8f0; }
+    .btn.num:hover   { background: #38384f; }
+
+    .btn.util  { background: #3b3b52; color: #a78bfa; }
+    .btn.util:hover  { background: #45455e; }
+
+    .btn.op-div  { background: #713f12; color: #fef3c7; }
+    .btn.op-div:hover  { background: #92400e; }
+
+    .btn.op-mul  { background: #1e3a5f; color: #bfdbfe; }
+    .btn.op-mul:hover  { background: #1d4ed8; }
+
+    .btn.op-sub  { background: #7c2d12; color: #fed7aa; }
+    .btn.op-sub:hover  { background: #9a3412; }
+
+    .btn.op-add  { background: #065f46; color: #a7f3d0; }
+    .btn.op-add:hover  { background: #047857; }
+
+    .btn.eq    { background: #7c3aed; color: #f5f3ff; }
+    .btn.eq:hover    { background: #6d28d9; }
+
+    .btn.clear { background: #7f1d1d; color: #fca5a5; }
+    .btn.clear:hover { background: #991b1b; }
+
+    .btn.span2 { grid-column: span 2; }
+  </style>
+</head>
+<body>
+
+  <div class="calc">
+    <div class="display">
+      <div class="expr" id="expr"></div>
+      <div class="result" id="result">0</div>
+    </div>
+    <div class="grid">
+      <button class="btn clear"  data-action="clear">C</button>
+      <button class="btn util"   data-action="sign">+/−</button>
+      <button class="btn util"   data-action="percent">%</button>
+      <button class="btn op-div" data-op="/">÷</button>
+
+      <button class="btn num" data-num="7">7</button>
+      <button class="btn num" data-num="8">8</button>
+      <button class="btn num" data-num="9">9</button>
+      <button class="btn op-mul" data-op="*">×</button>
+
+      <button class="btn num" data-num="4">4</button>
+      <button class="btn num" data-num="5">5</button>
+      <button class="btn num" data-num="6">6</button>
+      <button class="btn op-sub" data-op="-">−</button>
+
+      <button class="btn num" data-num="1">1</button>
+      <button class="btn num" data-num="2">2</button>
+      <button class="btn num" data-num="3">3</button>
+      <button class="btn op-add" data-op="+">+</button>
+
+      <button class="btn num span2" data-num="0">0</button>
+      <button class="btn util"      data-action="dot">.</button>
+      <button class="btn eq"        data-action="eq">=</button>
+    </div>
+  </div>
+
+  <script>
+    let cur = '0', prev = '', op = null, fresh = false;
+
+    const exprEl   = document.getElementById('expr');
+    const resultEl = document.getElementById('result');
+
+    function updateDisplay() {
+      resultEl.textContent = cur.length > 10
+        ? parseFloat(cur).toExponential(4)
+        : cur;
+    }
+
+    function calculate(a, b, o) {
+      a = parseFloat(a);
+      b = parseFloat(b);
+      if (o === '+') return a + b;
+      if (o === '-') return a - b;
+      if (o === '*') return a * b;
+      if (o === '/') return b === 0 ? 'Error' : a / b;
+    }
+
+    function fmt(n) {
+      if (n === 'Error') return 'Error';
+      return parseFloat(n.toFixed(10)).toString();
+    }
+
+    document.querySelectorAll('.btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const num    = btn.dataset.num;
+        const action = btn.dataset.action;
+        const oper   = btn.dataset.op;
+
+        // Number input
+        if (num !== undefined) {
+          if (cur === '0' || fresh) { cur = num; fresh = false; }
+          else if (cur.length < 12) cur += num;
+          updateDisplay();
+          return;
+        }
+
+        // Dot / decimal
+        if (action === 'dot') {
+          if (fresh) { cur = '0.'; fresh = false; }
+          else if (!cur.includes('.')) cur += '.';
+          updateDisplay();
+          return;
+        }
+
+        // Clear
+        if (action === 'clear') {
+          cur = '0'; prev = ''; op = null; fresh = false;
+          exprEl.textContent = '';
+          updateDisplay();
+          return;
+        }
+
+        // Toggle sign
+        if (action === 'sign') {
+          cur = cur.startsWith('-')
+            ? cur.slice(1)
+            : (cur === '0' ? cur : '-' + cur);
+          updateDisplay();
+          return;
+        }
+
+        // Percent
+        if (action === 'percent') {
+          cur = fmt(parseFloat(cur) / 100);
+          updateDisplay();
+          return;
+        }
+
+        // Operator ( + - * / )
+        if (oper) {
+          if (op && !fresh) {
+            const res = calculate(prev, cur, op);
+            cur = res === 'Error' ? 'Error' : fmt(res);
+            updateDisplay();
+          }
+          prev = cur;
+          op = oper;
+          fresh = true;
+          const opLabel = { '/': '÷', '*': '×', '-': '−', '+': '+' }[oper];
+          exprEl.textContent = prev + ' ' + opLabel;
+          return;
+        }
+
+        // Equals
+        if (action === 'eq') {
+          if (!op) return;
+          const res = calculate(prev, cur, op);
+          const opLabel = { '/': '÷', '*': '×', '-': '−', '+': '+' }[op];
+          exprEl.textContent = prev + ' ' + opLabel + ' ' + cur + ' =';
+          cur = res === 'Error' ? 'Error' : fmt(res);
+          op = null;
+          fresh = true;
+          updateDisplay();
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>
